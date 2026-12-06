@@ -33,3 +33,6 @@ reports/airflow_runs/
 # macOS / editor files
 .DS_Store
 .vscode/
+
+# Archives made for sharing
+*.zip
