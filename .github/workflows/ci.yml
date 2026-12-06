@@ -74,6 +74,18 @@ jobs:
           test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8000/health)" = "503"
           docker logs api
 
+  deploy:
+    # The compose file and the Kubernetes manifests must be valid. Nothing is pushed or applied.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Validate the compose file
+        run: docker compose config -q
+        env:
+          AIRFLOW_ADMIN_PASSWORD: ci-placeholder
+      - name: Validate the Kubernetes manifests offline
+        run: docker run --rm -v "$PWD/deploy/k8s:/k8s:ro" ghcr.io/yannh/kubeconform:latest -strict -summary /k8s
+
   dag:
     # Airflow is heavy and pinned with its official constraints, so it gets its own job.
     runs-on: ubuntu-latest

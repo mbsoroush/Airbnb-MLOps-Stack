@@ -356,6 +356,99 @@ def api_smoke(
         raise typer.Exit(code=1)
 
 
+@app.command("repro-check")
+def repro_check(
+    version: str = typer.Option("v1", "--version", help="Feature dataset version."),
+    features_dir: Path = typer.Option(Path("data/features"), help="Where the dataset lives."),
+    n: int = typer.Option(50, min=1, help="Rows to predict twice."),
+    seed: int = typer.Option(42, help="Seed of the fixed sample."),
+    reports_dir: Path = typer.Option(Path("reports"), help="Where the report goes."),
+) -> None:
+    """Load the selected model twice and check that it predicts the same rows identically."""
+    _ml_or_exit()
+    from .ml.data import DatasetIntegrityError, load_dataset
+    from .ml.split import stratified_split
+    from .serving.predictor import predict_rows
+    from .serving.repro import render_report, run_repro_check, sample_rows
+    from .serving.service import ModelService
+    from .serving.settings import ServingSettings
+
+    try:
+        dataset = load_dataset(features_dir, version)
+    except (FileNotFoundError, DatasetIntegrityError, ValueError) as exc:
+        console.print(f"[red]Cannot load the dataset:[/red] {exc}")
+        raise typer.Exit(code=1) from exc
+
+    settings = ServingSettings.from_env()
+    services = []
+    for _ in range(2):  # two independent loads of the same model
+        service = ModelService(settings)
+        service.load()
+        if not service.state.loaded:
+            console.print(f"[red]Model not loaded:[/red] {service.state.error}")
+            raise typer.Exit(code=1)
+        services.append(service)
+
+    def predictor(service):
+        return lambda rows: predict_rows(
+            service.require_model().pipeline, rows, service.columns, service.state.threshold
+        )
+
+    bundle = services[0].require_model()
+    trained_on = bundle.tags.get("dataset_sha256")
+    if trained_on and trained_on != dataset.sha256:
+        console.print("[yellow]The model was trained on a different dataset file.[/yellow]")
+    sample = sample_rows(stratified_split(dataset.frame).test, n, seed)
+    result = run_repro_check(
+        predictor(services[0]), predictor(services[1]), sample, services[0].columns,
+        "high_demand_proxy", services[0].state.threshold,
+    )
+    context = {"run_id": bundle.run_id, "run_name": bundle.run_name, "source": bundle.source,
+               "dataset_version": version, "seed": seed}
+    reports_dir.mkdir(parents=True, exist_ok=True)
+    path = reports_dir / "reproducibility_check.md"
+    path.write_text(render_report(result, context), encoding="utf-8")
+    console.print(f"rows {result.n_rows}, match rate {result.match_rate:.1%}, "
+                  f"max probability difference {result.max_abs_diff:.3g}")
+    console.print(f"accuracy on the sample {result.accuracy:.1%} "
+                  f"(majority baseline {result.majority_baseline:.1%})")
+    console.print(f"report: {path}")
+    if not result.identical:
+        console.print("[red]FAILED:[/red] the two runs differ")
+        raise typer.Exit(code=1)
+    console.print("[green]PASSED:[/green] both runs are identical")
+
+
+@app.command("benchmark-api")
+def benchmark_api(
+    url: str = typer.Option("http://localhost:8000", help="Base URL of the running API."),
+    n: int = typer.Option(100, min=1, max=100, help="Predictions each way (batch limit 100)."),
+    repeats: int = typer.Option(5, min=1, help="Times the batch call is timed (median)."),
+    reports_dir: Path = typer.Option(Path("reports"), help="Where the report goes."),
+) -> None:
+    """Time N single /predict calls against one batch call of the same N records."""
+    from .serving.benchmark import KeepAliveClient, render_report, render_table, run_benchmark
+    from .serving.examples import EXAMPLE_BUSY_RECORD, EXAMPLE_RECORD
+
+    records = [(EXAMPLE_RECORD, EXAMPLE_BUSY_RECORD)[i % 2] for i in range(n)]
+    client = KeepAliveClient(url)
+    try:
+        result = run_benchmark(client.post, records, repeats=repeats)
+    except OSError as exc:
+        console.print(f"[red]Cannot reach the API at {url}:[/red] {exc}")
+        raise typer.Exit(code=1) from exc
+    finally:
+        client.close()
+    reports_dir.mkdir(parents=True, exist_ok=True)
+    path = reports_dir / "api_benchmark.md"
+    path.write_text(render_report(result, url), encoding="utf-8")
+    console.print(render_table(result), markup=False)
+    console.print(f"speed-up: {result.speedup:.1f}x; non-200 responses: {result.errors}")
+    console.print(f"report: {path}")
+    if result.errors:
+        raise typer.Exit(code=1)
+
+
 @app.command("create-reader")
 def create_reader() -> None:
     """Create or update the read-only Postgres role Metabase connects with."""

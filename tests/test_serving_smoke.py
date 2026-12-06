@@ -11,7 +11,7 @@ def healthy_http(method, url, payload):
         return 200, {"status": "ok", "model_loaded": True}
     if path == "/model-info":
         return 200, {"run_id": "abc"}
-    if path == "/predict-batch":
+    if path in ("/predict-batch", "/predict/batch"):
         return 200, {"count": 2, "predictions": [{}, {}]}
     if "high_demand_proxy" in payload:
         return 422, {"forbidden_fields": ["high_demand_proxy"]}
@@ -22,9 +22,11 @@ def healthy_http(method, url, payload):
     return 200, {"prediction": 1, "prediction_label": "high_demand_proxy"}
 
 
-def test_a_healthy_api_passes_all_seven_checks():
+def test_a_healthy_api_passes_all_eight_checks():
     results = run_smoke("http://localhost:8000/", EXAMPLES, healthy_http)
-    assert len(results) == 7 and all(r.ok for r in results), [r for r in results if not r.ok]
+    assert len(results) == 8
+    assert "POST /predict/batch (alias)" in [r.name for r in results]
+    assert all(r.ok for r in results), [r for r in results if not r.ok]
 
 
 def test_a_leaky_api_that_accepts_the_forbidden_field_fails():
@@ -53,7 +55,7 @@ def test_an_unreachable_api_fails_every_check_without_raising():
         raise ConnectionRefusedError("nothing is listening")
 
     results = run_smoke("http://localhost:8000", EXAMPLES, down)
-    assert len(results) == 7 and not any(r.ok for r in results)
+    assert len(results) == 8 and not any(r.ok for r in results)
     assert all("ConnectionRefusedError" in r.detail for r in results)
 
 

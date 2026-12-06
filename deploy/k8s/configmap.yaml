@@ -1,0 +1,12 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: airbnb-api-config
+  labels:
+    app.kubernetes.io/name: airbnb-api
+data:
+  # Where the API finds the model: the exported folder mounted at /models (see pvc.yaml).
+  MODEL_URI: "/models"
+  MLFLOW_EXPERIMENT_NAME: "airbnb_high_demand_proxy"
+  # Empty means: use the decision threshold of the selected run.
+  PREDICTION_THRESHOLD: ""

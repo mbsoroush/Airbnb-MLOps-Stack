@@ -1,0 +1,18 @@
+# DELIBERATELY NAIVE: for the size comparison only (`make images`). Do not deploy this.
+# What is wrong with it, on purpose:
+#   * the full Python image instead of the slim one
+#   * everything is copied in (tests, reports, notebooks, docs) and installed in editable mode
+#   * development and training dependencies are installed next to the serving ones
+#   * one stage, so build leftovers stay in the image
+#   * runs as root, has no health check
+# It still does not bake in the model (see Dockerfile.api.naive.dockerignore).
+FROM python:3.11
+
+WORKDIR /app
+COPY . .
+RUN pip install -e ".[serve,ml,dev]"
+
+ENV MODEL_URI=/models
+EXPOSE 8000
+
+CMD ["uvicorn", "airbnb_ops.serving.app:app", "--host", "0.0.0.0", "--port", "8000"]

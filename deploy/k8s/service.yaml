@@ -1,0 +1,17 @@
+# ClusterIP: reachable inside the cluster only (other pods, an Ingress, `kubectl port-forward`).
+# The API has no authentication, so it is not exposed with a LoadBalancer.
+apiVersion: v1
+kind: Service
+metadata:
+  name: airbnb-api
+  labels:
+    app.kubernetes.io/name: airbnb-api
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: airbnb-api
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+      protocol: TCP

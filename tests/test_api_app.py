@@ -110,6 +110,31 @@ def test_a_batch_keeps_order_and_reports_the_count():
     assert model.seen[0]["accommodates"].tolist() == [2, 1]
 
 
+def test_the_batch_alias_behaves_exactly_like_predict_batch():
+    test_client, _ = _client(FakeModel([0.9, 0.1]))
+    with test_client:
+        body = _example("valid_batch_request.json")
+        original = test_client.post("/predict-batch", json=body)
+        alias = test_client.post("/predict/batch", json=body)
+        bad = test_client.post("/predict/batch", json={"records": [
+            {**EXAMPLE_RECORD, "high_demand_proxy": 1}]})
+        paths = test_client.get("/openapi.json").json()["paths"]
+    assert alias.status_code == 200 and alias.json() == original.json()
+    assert bad.status_code == 422 and bad.json()["forbidden_fields"] == ["high_demand_proxy"]
+    assert "/predict/batch" in paths and "/predict-batch" in paths
+
+
+def test_every_operation_id_in_the_openapi_is_unique(client):
+    spec = client.get("/openapi.json").json()
+    ids = [op["operationId"] for path in spec["paths"].values() for op in path.values()]
+    assert len(ids) == len(set(ids)) and "predict_batch_alias" in ids
+
+
+def test_the_batch_alias_is_503_without_a_model(empty_client):
+    response = empty_client.post("/predict/batch", json={"records": [EXAMPLE_RECORD]})
+    assert response.status_code == 503
+
+
 def test_batch_limits_are_1_and_100(client):
     full = client.post("/predict-batch", json={"records": [EXAMPLE_RECORD] * 100})
     assert full.status_code == 200
