@@ -27,6 +27,8 @@ spec:
         runAsNonRoot: true
         runAsUser: 10001
         fsGroup: 10001
+      # Time for in-flight requests to finish after the preStop pause below.
+      terminationGracePeriodSeconds: 30
       containers:
         - name: api
           # Placeholder: build and push the image, then put its real name here (or use
@@ -63,6 +65,13 @@ spec:
             periodSeconds: 20
             timeoutSeconds: 5
             failureThreshold: 3
+          # Before the process gets SIGTERM, wait a few seconds so the Service has stopped sending
+          # it new requests. Without the pause a rolling update can drop requests that were routed
+          # to a pod that has already closed its socket.
+          lifecycle:
+            preStop:
+              exec:
+                command: ["sleep", "5"]
           resources:
             requests:
               cpu: 100m

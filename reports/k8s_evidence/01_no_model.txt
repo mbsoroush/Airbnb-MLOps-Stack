@@ -1,0 +1,14 @@
+$ k get pods -l app.kubernetes.io/name=airbnb-api
+NAME                          READY   STATUS    RESTARTS   AGE
+airbnb-api-57dd5f556b-ln2xn   0/1     Running   0          43s
+airbnb-api-57dd5f556b-vxf2p   0/1     Running   0          43s
+$ k get endpoints airbnb-api
+Warning: v1 Endpoints is deprecated in v1.33+; use discovery.k8s.io/v1 EndpointSlice
+NAME         ENDPOINTS   AGE
+airbnb-api               43s
+$ k exec deploy/airbnb-api -- python -c import urllib.request, urllib.error
+try:
+    urllib.request.urlopen('http://localhost:8000/health')
+except urllib.error.HTTPError as e:
+    print(e.code, e.read().decode()[:300])
+503 {"status":"error","model_loaded":false,"error":"No model could be loaded. export /models: ExportError: no exported model in /models: expected model.joblib or selected.txt. Create one with `airbnb-ops export-model`.","warnings":[]}

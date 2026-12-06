@@ -1,0 +1,7 @@
+$ kubectl version
+Client Version: v1.37.3
+Kustomize Version: v5.8.1
+Server Version: v1.37.0
+$ k get nodes -o wide
+NAME                        STATUS     ROLES           AGE   VERSION   INTERNAL-IP   EXTERNAL-IP   OS-IMAGE                       KERNEL-VERSION            CONTAINER-RUNTIME
+airbnb-demo-control-plane   NotReady   control-plane   6s    v1.37.0   172.20.0.2    <none>        Debian GNU/Linux 13 (trixie)   7.0.14-linuxkit (arm64)   containerd://2.3.4

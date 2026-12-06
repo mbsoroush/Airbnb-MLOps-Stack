@@ -86,6 +86,29 @@ jobs:
       - name: Validate the Kubernetes manifests offline
         run: docker run --rm -v "$PWD/deploy/k8s:/k8s:ro" ghcr.io/yannh/kubeconform:latest -strict -summary /k8s
 
+  kind:
+    # The manifests are applied to a real (local) Kubernetes cluster with a small synthetic model:
+    # readiness gating, self-healing and a rolling update under load. See scripts/kind_demo.sh.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+          cache: pip
+      - run: pip install -e ".[serve,ml]"
+      - run: python scripts/make_demo_model.py
+      - uses: helm/kind-action@v1
+        with:
+          cluster_name: airbnb-demo
+      - name: Run the cluster scenarios
+        run: CREATE_CLUSTER=0 scripts/kind_demo.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: k8s-evidence
+          path: reports/k8s_evidence/
+
   dag:
     # Airflow is heavy and pinned with its official constraints, so it gets its own job.
     runs-on: ubuntu-latest
