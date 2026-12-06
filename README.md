@@ -33,9 +33,11 @@ flowchart LR
     C --> I[data/features<br/>versioned feature dataset, DVC<br/>validation + PII audit]
     I --> J[MLflow runs<br/>leaky, dummy, logistic, forest<br/>grouped comparisons]
     J --> K[selected clean model<br/>tagged selected_for_serving]
-    K --> L[FastAPI service<br/>/predict, /health, Swagger]
-    L --> M[Docker image + compose<br/>Kubernetes manifests]
-    H[CI: lint, tests, DAG run] -.-> B
+    K --> X[export-model<br/>models/run_id + sha256]
+    X --> L[FastAPI service<br/>/predict, /predict/batch<br/>/health, Swagger]
+    L --> M[multi-stage Docker image<br/>no model baked in]
+    M --> N[Kubernetes manifests<br/>2 replicas, probes, ClusterIP]
+    H[CI: lint, tests, DAG run,<br/>image build, manifest checks] -.-> B
 ```
 
 ## Quickstart
