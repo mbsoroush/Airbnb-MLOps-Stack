@@ -23,6 +23,10 @@ outputs/
 *.pkl
 host_groups*
 
+# Archives and real Kubernetes secrets never belong in the repository
+*.zip
+deploy/k8s/secret.yaml
+
 # Generated Airflow run reports
 reports/airflow_runs/
 

@@ -1,0 +1,16 @@
+# The exported model (models/<run_id>/ and selected.txt from `make export-model`) lives in a
+# volume, not in the image. Copy it in once, see deploy/k8s/README.md.
+# ReadWriteOnce suits a single-node cluster (kind, minikube, Docker Desktop). With replicas on
+# several nodes use a ReadOnlyMany-capable storage class, or load the model from MLflow instead.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: airbnb-models
+  labels:
+    app.kubernetes.io/name: airbnb-api
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 1Gi

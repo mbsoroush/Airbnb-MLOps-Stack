@@ -1,4 +1,4 @@
-.PHONY: install lint test test-db db-up db-down ingest view features features-v2 perf bi-up bi-setup bi-down af-up af-trigger af-test af-down mlflow-up mlflow-down experiments experiments-dry compare-runs export-model api api-build api-up api-down api-smoke run
+.PHONY: install lint test test-db db-up db-down ingest view features features-v2 perf bi-up bi-setup bi-down af-up af-trigger af-test af-down mlflow-up mlflow-down experiments experiments-dry compare-runs export-model api api-build api-up api-down api-smoke repro-check benchmark images k8s-validate compose-check run
 
 install:
 	python -m pip install -e ".[db,dev,features,ml,serve]"
@@ -109,6 +109,25 @@ api-down:
 
 api-smoke:
 	airbnb-ops api-smoke
+
+# Packaging and deployment (stage 7). `make repro-check` loads the selected model twice and checks
+# identical predictions on 50 rows. `make benchmark` times 100 single calls against one batch call
+# on the running API (`make api` or `make api-up` first). `make images` builds the optimized and
+# the naive API image and prints their sizes. `make k8s-validate` checks deploy/k8s offline.
+repro-check:
+	airbnb-ops repro-check
+
+benchmark:
+	airbnb-ops benchmark-api
+
+images:
+	scripts/compare_images.sh
+
+k8s-validate:
+	scripts/validate_k8s.sh
+
+compose-check:
+	AIRFLOW_ADMIN_PASSWORD=$${AIRFLOW_ADMIN_PASSWORD:-placeholder} docker compose config -q
 
 run:
 	airbnb-ops run

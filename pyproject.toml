@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "airbnb-ops"
-version = "0.5.0"
+version = "0.6.0"
 description = "Airbnb MLOps platform: ingestion, analytics, orchestration, features, experiment tracking"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -40,6 +40,7 @@ serve = [
 dev = [
     "pytest",
     "ruff",
+    "pyyaml",
 ]
 dvc = [
     "dvc",

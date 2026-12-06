@@ -17,6 +17,7 @@ experiments.
 | 4. Feature dataset | extended ingest, versioned feature datasets v1/v2, validation, PII audit | done |
 | 5. Experiment tracking | MLflow runs, leakage and baseline controls, final-model selection, grouped comparisons | done |
 | 6. Model serving | FastAPI service: validated input, leakage fields rejected, offline model export, Docker | done |
+| 7. Packaging and deployment | multi-stage image against a naive one, reproducibility check, batch benchmark, compose, Kubernetes manifests | built, verify with `make repro-check`, `make benchmark`, `make images` |
 
 ## Architecture
 
@@ -33,6 +34,7 @@ flowchart LR
     I --> J[MLflow runs<br/>leaky, dummy, logistic, forest<br/>grouped comparisons]
     J --> K[selected clean model<br/>tagged selected_for_serving]
     K --> L[FastAPI service<br/>/predict, /health, Swagger]
+    L --> M[Docker image + compose<br/>Kubernetes manifests]
     H[CI: lint, tests, DAG run] -.-> B
 ```
 
@@ -57,6 +59,10 @@ make export-model       # write the selected model to ./models (served without M
 make api                # run the API locally, Swagger at http://127.0.0.1:8000/docs
 make api-smoke          # send the example requests in api_examples/ to the running API
 make api-up             # run the API in Docker on port 8000
+make repro-check        # the selected model predicts 50 rows identically after two loads
+make benchmark          # 100 single calls against one batch call, on the running API
+make images             # build the optimized and the naive API image, print their sizes
+make k8s-validate       # validate deploy/k8s offline
 
 make test-db            # full tests incl. database ones (separate airbnb_test database)
 make perf               # EXPLAIN ANALYZE + benchmark -> reports/sql_performance.md
@@ -328,6 +334,7 @@ A FastAPI service in front of the model selected in stage 5. Swagger is at `/doc
 | `GET /model-info` | the served run, its dataset version and hash, the decision threshold and where it came from, metrics, and the scikit-learn version it was trained with against the one serving it |
 | `POST /predict` | one listing: `prediction`, `prediction_label`, `probability`, `threshold` |
 | `POST /predict-batch` | 1 to 100 listings in `records`; results keep the request order |
+| `POST /predict/batch` | an alias of `/predict-batch` |
 
 **Input contract.** `ListingFeatures` is written by hand (so Swagger and the errors stay
 readable) and has exactly the 26 model-input columns of the dataset contract. A test compares it
@@ -377,6 +384,35 @@ is tagged `selected_for_serving`. The six Swagger screenshots are listed in
 host), and the strongest input comes from the same forward-looking calendar as the label, so a
 probability from this API is not a forecast of real bookings. See the limitations above.
 
+## Packaging and deployment (stage 7)
+
+The serving image is built in two stages (`Dockerfile.api`): a builder creates the virtual
+environment with the pinned serving dependencies, and the runtime stage receives only that
+environment, runs as a non-root user and has a health check. `Dockerfile.api.naive` is the
+deliberate counter-example (full Python image, the whole repository copied in, development and
+training dependencies, root user), and `make images` builds both and prints their sizes. Neither image
+contains the model: it is loaded at startup from a mounted export (`MODEL_URI=/models`) or from MLflow,
+so a new model never needs a new image.
+
+- **Reproducibility.** `make repro-check` loads the selected model twice, predicts a fixed sample of
+  50 held-out rows with each load, and requires identical output; it reports the match rate and the
+  accuracy on that sample (a sanity check, not an evaluation) in `reports/reproducibility_check.md`.
+- **Batching.** `POST /predict/batch` is an alias of `/predict-batch`. `make benchmark` times 100 single
+  calls against one batch call and writes the table to `reports/api_benchmark.md`;
+  `docs/packaging-and-benchmark.md` explains why the batch wins.
+- **Measured** on the author's MacBook: the reproducibility check matched 100% of 50 rows with a
+  probability difference of 0; 100 single calls took 1.57 s against 0.017 s for one batch call
+  (about 91 times faster); the optimized image is 787 MB against 3,258 MB for the naive one.
+- **Compose.** `docker compose up` runs the API with the exported model mounted read-only and a
+  restart policy; `make compose-check` validates the file.
+- **Kubernetes.** `deploy/k8s/` has a Deployment (2 replicas, a readiness probe that waits for the
+  model to load, a liveness probe, resource limits, non-root), a ClusterIP Service, a ConfigMap, a
+  PersistentVolumeClaim for the exported model and a Secret example with placeholders only. The
+  image name is a placeholder. The manifests are validated offline (`make k8s-validate`, and in CI
+  with kubeconform); they were not applied to a real cluster. `docs/deployment-concepts.md`
+  answers the design questions (replicas, the readiness delay, Secrets, ClusterIP against
+  LoadBalancer).
+
 ## Design decisions
 
 - **PII never enters the warehouse.** Only needed columns are read (names and free text such
@@ -405,7 +441,7 @@ Raw city files are not committed.
 ## Layout
 
 ```
-src/airbnb_ops/   package (cli, pii, transform, validate, analytics, ingest/, features/, ml/, serving/, metabase/)
+src/airbnb_ops/   package (cli, pii, transform, validate, analytics, ingest/, features/, ml/, serving/, metabase/), deploy/k8s/ (manifests), docs/, scripts/
 src/airbnb_ops/sql/  core schema, baseline query, materialized view
 tests/            unit tests + fixtures (database tests need Postgres)
 reports/          generated performance reports and plan notes

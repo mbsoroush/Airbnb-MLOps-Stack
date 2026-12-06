@@ -1,0 +1,11 @@
+# Used instead of .dockerignore for Dockerfile.api.naive (BuildKit). It leaves out only what must
+# never be in an image: secrets, the model, git history, environments and bulky local data.
+.git
+.venv
+.env
+.dvc
+models
+mlruns
+mlartifacts
+data
+**/__pycache__

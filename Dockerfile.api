@@ -1,16 +1,29 @@
-# Model serving image (stage 6). It serves an exported model (see `make export-model`) from the
-# mounted /models folder, so it needs no MLflow server. The scikit-learn version is pinned in
-# pyproject.toml (extra "serve") to match training: a pickled model is version-sensitive.
-FROM python:3.11-slim
+# Model serving image (stage 6), multi-stage and optimized (stage 7). The model is NOT baked
+# in: it is loaded at startup from a mounted export (see `make export-model`) or from MLflow.
+# The scikit-learn version is pinned in pyproject.toml (extra "serve") to match training: a
+# pickled model is version-sensitive. Compare with Dockerfile.api.naive via `make images`.
+
+# Stage 1: build the virtual environment with the pinned dependencies.
+FROM python:3.11-slim AS builder
 
 # Add ",ml" (EXTRAS=serve,ml) to also load models straight from an MLflow server.
 ARG EXTRAS=serve
-ENV PYTHONUNBUFFERED=1
 
-WORKDIR /app
+WORKDIR /build
 COPY pyproject.toml README.md ./
 COPY src/ ./src/
-RUN pip install --no-cache-dir ".[${EXTRAS}]"
+RUN python -m venv /opt/venv \
+    && /opt/venv/bin/pip install --no-cache-dir ".[${EXTRAS}]"
+
+# Stage 2: the runtime image only receives the finished environment (no sources, no build
+# leftovers), runs as a non-root user and has a health check.
+FROM python:3.11-slim AS runtime
+
+ENV PATH="/opt/venv/bin:$PATH" \
+    PYTHONUNBUFFERED=1 \
+    PYTHONDONTWRITEBYTECODE=1
+
+COPY --from=builder /opt/venv /opt/venv
 
 RUN useradd --create-home --uid 10001 api \
     && mkdir -p /models \

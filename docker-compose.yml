@@ -159,6 +159,7 @@ services:
       - "${API_HOST_PORT:-8000}:8000"
     volumes:
       - ./models:/models:ro
+    restart: unless-stopped
 
 volumes:
   pgdata:

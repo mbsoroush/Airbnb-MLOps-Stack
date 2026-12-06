@@ -1,0 +1,86 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: airbnb-api
+  labels:
+    app.kubernetes.io/name: airbnb-api
+    app.kubernetes.io/part-of: airbnb-mlops-stack
+spec:
+  # Two replicas: one can fail or be replaced during an update while the other keeps serving.
+  replicas: 2
+  revisionHistoryLimit: 3
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: airbnb-api
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: airbnb-api
+        app.kubernetes.io/part-of: airbnb-mlops-stack
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        fsGroup: 10001
+      containers:
+        - name: api
+          # Placeholder: build and push the image, then put its real name here (or use
+          # `kubectl set image deployment/airbnb-api api=<registry>/airbnb-mlops-api:<tag>`).
+          image: your-registry.example.com/airbnb-mlops-api:TAG
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8000
+          envFrom:
+            - configMapRef:
+                name: airbnb-api-config
+            # Only needed when the model is loaded from an MLflow server with credentials.
+            - secretRef:
+                name: airbnb-api-secrets
+                optional: true
+          # Ready only when /health answers 200, that is, when the model has loaded. Loading
+          # the model takes time, so the first check waits 15 seconds.
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 15
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 6
+          # Alive means the process answers. "/" does not depend on the model, so a slow model
+          # load never gets the pod killed.
+          livenessProbe:
+            httpGet:
+              path: /
+              port: http
+            initialDelaySeconds: 60
+            periodSeconds: 20
+            timeoutSeconds: 5
+            failureThreshold: 3
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+          volumeMounts:
+            - name: models
+              mountPath: /models
+              readOnly: true
+      volumes:
+        - name: models
+          persistentVolumeClaim:
+            claimName: airbnb-models
+            readOnly: true

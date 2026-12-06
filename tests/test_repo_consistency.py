@@ -27,11 +27,12 @@ def test_only_committed_reports_are_uncached_dvc_outputs():
                          text)
 
 
-def test_readme_status_table_lists_six_numbered_stages():
+def test_readme_status_table_lists_seven_numbered_stages():
     rows = re.findall(r"^\| (\d)\. ([^|]+?) \|", _read("README.md"), re.M)
     assert [(n, name) for n, name in rows] == [
         ("1", "Ingestion"), ("2", "Analytics and BI"), ("3", "Orchestration"),
         ("4", "Feature dataset"), ("5", "Experiment tracking"), ("6", "Model serving"),
+        ("7", "Packaging and deployment"),
     ]
 
 

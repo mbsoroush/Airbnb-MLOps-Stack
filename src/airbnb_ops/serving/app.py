@@ -115,6 +115,10 @@ def create_app(service: ModelService | None = None) -> FastAPI:
         """Predict for one listing."""
         return run_prediction([payload])[0]
 
+    @app.post("/predict/batch", response_model=BatchPredictionResponse,
+              responses={**_INVALID, **_NOT_LOADED}, tags=["prediction"],
+              summary="Predict Batch (alias of /predict-batch)",
+              operation_id="predict_batch_alias")
     @app.post("/predict-batch", response_model=BatchPredictionResponse,
               responses={**_INVALID, **_NOT_LOADED}, tags=["prediction"])
     def predict_batch(payload: BatchPredictionRequest) -> BatchPredictionResponse:

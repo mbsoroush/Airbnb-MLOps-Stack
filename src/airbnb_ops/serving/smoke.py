@@ -42,7 +42,7 @@ def _load(directory: Path, name: str) -> dict:
 
 
 def run_smoke(base_url: str, examples_dir: Path, http: HttpFn = default_http) -> list[SmokeResult]:
-    """Health, model info, a valid prediction, a valid batch and the three bad requests."""
+    """Health, model info, valid predictions (batch and its alias) and three bad requests."""
     base = base_url.rstrip("/")
     results: list[SmokeResult] = []
 
@@ -77,6 +77,8 @@ def run_smoke(base_url: str, examples_dir: Path, http: HttpFn = default_http) ->
     check("POST /predict (valid)", "POST", "/predict",
           _load(examples_dir, "valid_predict_request.json"), 200, has("prediction_label"))
     check("POST /predict-batch (valid)", "POST", "/predict-batch",
+          _load(examples_dir, "valid_batch_request.json"), 200, batch_count)
+    check("POST /predict/batch (alias)", "POST", "/predict/batch",
           _load(examples_dir, "valid_batch_request.json"), 200, batch_count)
     check("POST /predict (missing listing_price)", "POST", "/predict",
           _load(examples_dir, "bad_request_missing_field.json"), 422,
