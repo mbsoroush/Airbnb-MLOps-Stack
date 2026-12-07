@@ -2,10 +2,13 @@
 
 [![ci](https://github.com/mbsoroush/Airbnb-MLOps-Stack/actions/workflows/ci.yml/badge.svg)](https://github.com/mbsoroush/Airbnb-MLOps-Stack/actions/workflows/ci.yml)
 
-A small, production-minded MLOps platform built around public Airbnb data: reproducible
-ingestion, PII handling, validated analytics, SQL performance tuning, a dashboard defined as
-code, scheduled orchestration with Airflow, a versioned feature dataset, and tracked model
-experiments.
+A small, production-minded MLOps stack from raw data to a deployed model API, built around
+public Airbnb data: reproducible ingestion, PII handling, validated analytics, SQL performance
+tuning, a dashboard defined as code, scheduled orchestration with Airflow, a versioned
+feature dataset, tracked model experiments, a validated FastAPI service, a hash-pinned model
+bundle, and its container and Kubernetes packaging (run on a local kind cluster).
+
+Not affiliated with Airbnb. The data comes from Inside Airbnb (see the attribution below).
 
 ## Status
 
@@ -17,7 +20,7 @@ experiments.
 | 4. Feature dataset | extended ingest, versioned feature datasets v1/v2, validation, PII audit | done |
 | 5. Experiment tracking | MLflow runs, leakage and baseline controls, final-model selection, grouped comparisons | done |
 | 6. Model serving | FastAPI service: validated input, leakage fields rejected, offline model export, Docker | done |
-| 7. Packaging and deployment | multi-stage image against a naive one, reproducibility check, batch benchmark, compose, Kubernetes manifests | built, verify with `make repro-check`, `make benchmark`, `make images` |
+| 7. Packaging and deployment | multi-stage image against a naive one, reproducibility check, batch benchmark, compose, Kubernetes manifests run on a kind cluster with evidence, hash-pinned model bundle, Prometheus metrics | done |
 
 ## Architecture
 
@@ -431,6 +434,25 @@ so a new model never needs a new image.
   when a pod is deleted under load, and a rolling update and rollback with no failed requests. CI
   runs the same script (the `kind` job) with a small synthetic model. It is a single-node
   development cluster; see `docs/kubernetes-on-kind.md`.
+
+## What is not covered
+
+This is a complete, working stack, not a production system. Left out on purpose:
+
+- **Real traffic and a real cluster.** The manifests run on a one-node kind cluster (CI and
+  `make kind-demo`); nothing is deployed to a cloud or a shared cluster, and there is no
+  autoscaling, disruption budget or Ingress with TLS.
+- **Monitoring beyond the metrics endpoint.** `/metrics` exists, but no Prometheus, Grafana or
+  alerts are installed, and there is no drift detection or quality monitoring against real
+  outcomes.
+- **Retraining and model promotion.** Models are trained by hand (`make experiments`) and chosen
+  by a tag; there is no scheduled retraining and no registry promotion flow.
+- **Automated deployment.** CI builds, tests and validates, and an image is published on version
+  tags, but nothing deploys it.
+- **API authentication.** The API is meant to sit inside a cluster behind a ClusterIP Service.
+- **A true temporal evaluation.** The calendar is one forward-looking snapshot, so the label and
+  the features describe the same period; scores say nothing about real bookings (see the
+  limitations in the feature dataset section).
 
 ## Design decisions
 
