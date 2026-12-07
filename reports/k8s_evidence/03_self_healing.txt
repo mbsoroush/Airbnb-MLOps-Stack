@@ -1,0 +1,17 @@
+$ k delete pod airbnb-api-5c49d6777c-m5rhx --wait=false
+pod "airbnb-api-5c49d6777c-m5rhx" deleted from default namespace
+$ k get pods -l app.kubernetes.io/name=airbnb-api
+NAME                          READY   STATUS        RESTARTS   AGE
+airbnb-api-5c49d6777c-5zrb8   0/1     Running       0          5s
+airbnb-api-5c49d6777c-m5rhx   1/1     Terminating   0          71s
+airbnb-api-5c49d6777c-qsgz5   1/1     Running       0          50s
+$ k rollout status deployment/airbnb-api --timeout=240s
+Waiting for deployment "airbnb-api" rollout to finish: 1 of 2 updated replicas are available...
+Waiting for deployment "airbnb-api" rollout to finish: 1 of 2 updated replicas are available...
+deployment "airbnb-api" successfully rolled out
+requests by HTTP status code (000 = no answer):
+ 116 200
+$ k get pods -l app.kubernetes.io/name=airbnb-api
+NAME                          READY   STATUS    RESTARTS   AGE
+airbnb-api-5c49d6777c-5zrb8   1/1     Running   0          23s
+airbnb-api-5c49d6777c-qsgz5   1/1     Running   0          68s

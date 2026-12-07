@@ -32,4 +32,10 @@ is what you have. CI runs kubeconform on every push.
 5. Wait for both pods to become Ready, then `kubectl port-forward svc/airbnb-api 8000:80` and open
    http://localhost:8000/docs.
 
-These manifests were validated offline only; they were not applied to a real cluster here.
+## Run the scenarios on kind
+
+`make kind-demo` does all of the above on a local kind cluster and goes on to show what Kubernetes
+does with this Deployment: pods that stay out of service without a model, self-healing when a pod
+is deleted under load, and a rolling update (and rollback) with no failed requests. The command
+output is kept in `reports/k8s_evidence/`. See `docs/kubernetes-on-kind.md`. A single-node kind
+cluster is a development environment, not a production one.

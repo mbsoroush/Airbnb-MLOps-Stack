@@ -1,4 +1,4 @@
-.PHONY: install lint test test-db db-up db-down ingest view features features-v2 perf bi-up bi-setup bi-down af-up af-trigger af-test af-down mlflow-up mlflow-down experiments experiments-dry compare-runs export-model api api-build api-up api-down api-smoke repro-check benchmark images k8s-validate compose-check run
+.PHONY: install lint test test-db db-up db-down ingest view features features-v2 perf bi-up bi-setup bi-down af-up af-trigger af-test af-down mlflow-up mlflow-down experiments experiments-dry compare-runs export-model api api-build api-up api-down api-smoke repro-check benchmark images k8s-validate compose-check demo-model kind-demo kind-down run
 
 install:
 	python -m pip install -e ".[db,dev,features,ml,serve]"
@@ -128,6 +128,19 @@ k8s-validate:
 
 compose-check:
 	AIRFLOW_ADMIN_PASSWORD=$${AIRFLOW_ADMIN_PASSWORD:-placeholder} docker compose config -q
+
+# Kubernetes on a local kind cluster (stage 8). `make kind-demo` builds the image, creates the
+# cluster, deploys the manifests and records evidence in reports/k8s_evidence/ (needs docker, kind,
+# kubectl and an exported model: `make export-model`, or `make demo-model` for a synthetic one).
+# `make kind-down` deletes the cluster.
+demo-model:
+	python scripts/make_demo_model.py
+
+kind-demo:
+	scripts/kind_demo.sh
+
+kind-down:
+	kind delete cluster --name $${KIND_CLUSTER:-airbnb-demo}
 
 run:
 	airbnb-ops run

@@ -65,6 +65,7 @@ make repro-check        # the selected model predicts 50 rows identically after 
 make benchmark          # 100 single calls against one batch call, on the running API
 make images             # build the optimized and the naive API image, print their sizes
 make k8s-validate       # validate deploy/k8s offline
+make kind-demo          # run the manifests on a local kind cluster, evidence in reports/k8s_evidence/
 
 make test-db            # full tests incl. database ones (separate airbnb_test database)
 make perf               # EXPLAIN ANALYZE + benchmark -> reports/sql_performance.md
@@ -411,9 +412,13 @@ so a new model never needs a new image.
   model to load, a liveness probe, resource limits, non-root), a ClusterIP Service, a ConfigMap, a
   PersistentVolumeClaim for the exported model and a Secret example with placeholders only. The
   image name is a placeholder. The manifests are validated offline (`make k8s-validate`, and in CI
-  with kubeconform); they were not applied to a real cluster. `docs/deployment-concepts.md`
-  answers the design questions (replicas, the readiness delay, Secrets, ClusterIP against
-  LoadBalancer).
+  with kubeconform). `docs/deployment-concepts.md` answers the design questions (replicas, the
+  readiness delay, Secrets, ClusterIP against LoadBalancer).
+- **Kubernetes on kind.** `make kind-demo` applies the manifests to a local kind cluster and records
+  evidence in `reports/k8s_evidence/`: pods that stay out of service without a model, self-healing
+  when a pod is deleted under load, and a rolling update and rollback with no failed requests. CI
+  runs the same script (the `kind` job) with a small synthetic model. It is a single-node
+  development cluster; see `docs/kubernetes-on-kind.md`.
 
 ## Design decisions
 

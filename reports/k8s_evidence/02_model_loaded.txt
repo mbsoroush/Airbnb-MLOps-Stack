@@ -1,0 +1,34 @@
+$ k exec model-loader -- ls -R /models
+/models:
+72d067b78ad94d3096276f59f37e5e95
+selected.txt
+
+/models/72d067b78ad94d3096276f59f37e5e95:
+export.json
+model.joblib
+$ k rollout status deployment/airbnb-api --timeout=240s
+Waiting for deployment "airbnb-api" rollout to finish: 1 out of 2 new replicas have been updated...
+Waiting for deployment "airbnb-api" rollout to finish: 1 out of 2 new replicas have been updated...
+Waiting for deployment "airbnb-api" rollout to finish: 1 out of 2 new replicas have been updated...
+Waiting for deployment "airbnb-api" rollout to finish: 1 out of 2 new replicas have been updated...
+Waiting for deployment "airbnb-api" rollout to finish: 1 old replicas are pending termination...
+Waiting for deployment "airbnb-api" rollout to finish: 1 old replicas are pending termination...
+Waiting for deployment "airbnb-api" rollout to finish: 1 old replicas are pending termination...
+Waiting for deployment "airbnb-api" rollout to finish: 1 old replicas are pending termination...
+deployment "airbnb-api" successfully rolled out
+$ k get pods -l app.kubernetes.io/name=airbnb-api
+NAME                          READY   STATUS        RESTARTS   AGE
+airbnb-api-57dd5f556b-ln2xn   0/1     Terminating   0          97s
+airbnb-api-5c49d6777c-m5rhx   1/1     Running       0          42s
+airbnb-api-5c49d6777c-qsgz5   1/1     Running       0          21s
+$ curl -s http://localhost:18000/health
+{"status":"ok","model_loaded":true,"error":null,"warnings":[]}
+$ airbnb-ops api-smoke --url http://localhost:18000
+ok   GET /health: HTTP 200 (expected 200) model_loaded=True
+ok   GET /model-info: HTTP 200 (expected 200) has run_id
+ok   POST /predict (valid): HTTP 200 (expected 200) has prediction_label
+ok   POST /predict-batch (valid): HTTP 200 (expected 200) count=2
+ok   POST /predict/batch (alias): HTTP 200 (expected 200) count=2
+ok   POST /predict (missing listing_price): HTTP 422 (expected 422) missing_fields = ['listing_price']
+ok   POST /predict (wrong type): HTTP 422 (expected 422) invalid_fields = ['accommodates']
+ok   POST /predict (leakage field): HTTP 422 (expected 422) forbidden_fields = ['high_demand_proxy']

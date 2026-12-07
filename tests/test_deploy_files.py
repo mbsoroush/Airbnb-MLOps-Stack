@@ -52,7 +52,7 @@ def test_neither_image_copies_the_model_in():
         assert not re.search(r"^COPY\s+(--\S+\s+)?models", _text(name), re.M), name
 
 
-@pytest.mark.parametrize("script", ["compare_images.sh", "validate_k8s.sh"])
+@pytest.mark.parametrize("script", ["compare_images.sh", "validate_k8s.sh", "kind_demo.sh"])
 def test_scripts_are_strict_and_executable(script):
     path = ROOT / "scripts" / script
     assert os.access(path, os.X_OK)
@@ -171,3 +171,41 @@ def test_makefile_ci_and_screenshots_cover_stage_7():
     shots = _text("screenshots/deploy/README.md")
     for name in ("01_health", "02_predict", "03_batch", "04_docs", "05_docker_images"):
         assert f"{name}.png" in shots
+
+
+def test_the_pods_pause_before_shutdown_so_a_rolling_update_drops_no_requests():
+    deployment = _manifests()["deployment.yaml"]
+    container = _container(deployment)
+    assert container["lifecycle"]["preStop"]["exec"]["command"][0] == "sleep"
+    grace = deployment["spec"]["template"]["spec"]["terminationGracePeriodSeconds"]
+    assert grace >= 15
+    strategy = deployment["spec"]["strategy"]["rollingUpdate"]
+    assert strategy["maxUnavailable"] == 0 and strategy["maxSurge"] >= 1
+
+
+def test_the_kind_demo_covers_the_four_scenarios_with_the_repo_manifests():
+    script = _text("scripts/kind_demo.sh")
+    assert "set -euo pipefail" in script
+    scenarios = ("Scenario 1: deploy without a model", "Scenario 2:",
+                 "Scenario 3: self-healing", "Scenario 4: rolling update")
+    for scenario in scenarios:
+        assert scenario in script, scenario
+    for manifest in ("configmap.yaml", "pvc.yaml", "service.yaml", "deployment.yaml"):
+        assert f"deploy/k8s/{manifest}" in script, manifest
+    assert "rollout undo" in script and "kind load docker-image" in script
+    assert "MAX_ERRORS" in script and "reports/k8s_evidence" in script
+    assert not re.search(r"(password|token|kubeconfig)", script, re.I)
+
+
+def test_the_demo_model_script_and_make_targets_exist():
+    assert "write_export" in _text("scripts/make_demo_model.py")
+    make = _text("Makefile")
+    for target in ("demo-model:", "kind-demo:", "kind-down:"):
+        assert re.search(rf"^{re.escape(target)}", make, re.M), target
+
+
+def test_ci_runs_the_kind_scenarios_on_a_cluster_it_creates():
+    ci = _text(".github/workflows/ci.yml")
+    assert re.search(r"^  kind:", ci, re.M)
+    assert "helm/kind-action" in ci and "CREATE_CLUSTER=0 scripts/kind_demo.sh" in ci
+    assert "scripts/make_demo_model.py" in ci
