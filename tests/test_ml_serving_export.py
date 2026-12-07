@@ -67,6 +67,16 @@ def test_loading_from_the_root_or_the_folder_gives_the_same_predictions(trained,
 def test_a_tampered_model_file_is_refused(trained, tmp_path):
     folder = write_export(_bundle(trained), tmp_path)
     (folder / MODEL_FILE).write_bytes((folder / MODEL_FILE).read_bytes() + b"x")
+    with pytest.raises(ExportError, match="failed verification"):
+        load_export(tmp_path)
+
+
+def test_a_tampered_model_in_an_export_without_a_manifest_still_fails_the_hash_check(
+    trained, tmp_path
+):
+    folder = write_export(_bundle(trained), tmp_path)
+    (folder / "MANIFEST.json").unlink()
+    (folder / MODEL_FILE).write_bytes((folder / MODEL_FILE).read_bytes() + b"x")
     with pytest.raises(ExportError, match="does not match the hash"):
         load_export(tmp_path)
 

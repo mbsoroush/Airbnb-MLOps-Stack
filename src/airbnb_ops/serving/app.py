@@ -1,14 +1,16 @@
 """The FastAPI application. Thin wiring: behaviour lives in service, predictor and contract."""
 import logging
+import time
 from contextlib import asynccontextmanager
 from importlib.metadata import PackageNotFoundError, version
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, PlainTextResponse
 
 from .contract import summarize_validation_errors
+from .metrics import CONTENT_TYPE, OTHER, Metrics
 from .predictor import predict_rows
 from .schemas import (
     BatchPredictionRequest,
@@ -54,6 +56,21 @@ def create_app(service: ModelService | None = None) -> FastAPI:
     app = FastAPI(title=APP_TITLE, version=_app_version(), description=DESCRIPTION,
                   lifespan=lifespan)
     app.state.model_service = service
+    metrics = Metrics()
+    app.state.metrics = metrics
+
+    @app.middleware("http")
+    async def record_request_metrics(request: Request, call_next):
+        started = time.perf_counter()
+        status = 500
+        try:
+            response = await call_next(request)
+            status = response.status_code
+            return response
+        finally:
+            route = request.scope.get("route")
+            path = getattr(route, "path", None) or OTHER  # the template, never the raw URL
+            metrics.observe_request(request.method, path, status, time.perf_counter() - started)
 
     @app.exception_handler(RequestValidationError)
     async def validation_error_handler(request: Request, exc: RequestValidationError):
@@ -87,6 +104,7 @@ def create_app(service: ModelService | None = None) -> FastAPI:
                 detail={"message": "The model failed to produce a prediction.",
                         "error": type(exc).__name__},
             ) from exc
+        metrics.observe_predictions(results)
         return [PredictionResponse(**result) for result in results]
 
     @app.get("/", tags=["service"])
@@ -103,6 +121,13 @@ def create_app(service: ModelService | None = None) -> FastAPI:
         """200 when the model is loaded, 503 (with the reason) when it is not."""
         report = service.health()
         return JSONResponse(status_code=200 if report["model_loaded"] else 503, content=report)
+
+    @app.get("/metrics", response_class=PlainTextResponse, tags=["service"])
+    def prometheus_metrics() -> PlainTextResponse:
+        """Request counts and latency, prediction counts and the model state, for Prometheus."""
+        bundle = service.state.bundle
+        text = metrics.render(service.state.loaded, bundle.run_id if bundle else None)
+        return PlainTextResponse(text, media_type=CONTENT_TYPE)
 
     @app.get("/model-info", response_model=ModelInfoResponse, tags=["model"])
     def model_info() -> ModelInfoResponse:

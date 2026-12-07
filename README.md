@@ -65,6 +65,7 @@ make repro-check        # the selected model predicts 50 rows identically after 
 make benchmark          # 100 single calls against one batch call, on the running API
 make images             # build the optimized and the naive API image, print their sizes
 make k8s-validate       # validate deploy/k8s offline
+make verify-bundle      # check the exported model against its MANIFEST.json
 make kind-demo          # run the manifests on a local kind cluster, evidence in reports/k8s_evidence/
 
 make test-db            # full tests incl. database ones (separate airbnb_test database)
@@ -406,6 +407,17 @@ so a new model never needs a new image.
 - **Measured** on the author's MacBook: the reproducibility check matched 100% of 50 rows with a
   probability difference of 0; 100 single calls took 1.57 s against 0.017 s for one batch call
   (about 91 times faster); the optimized image is 787 MB against 3,258 MB for the naive one.
+- **Model bundle.** The exported model is a bundle: `model.joblib`, `export.json` (metrics, tags,
+  input columns), a self-contained `predict.py` and a `MANIFEST.json` with the size and sha256 of every
+  file, the Python and library versions, and one bundle hash. The API refuses a bundle that fails
+  verification (a changed model file, metadata or an extra file); `make verify-bundle` checks it by hand
+  and `make seal-bundle` adds a manifest to an older export. Tests cover tamper detection, determinism,
+  parity between `predict.py` and the API path, and unusual input. See `docs/model-bundle.md`.
+- **Metrics.** `GET /metrics` serves Prometheus-format request counts and latency by route, prediction
+  counts by label, a histogram of predicted probabilities and a model-loaded gauge. Labels are only
+  the method, the route template, the status and the predicted label, never feature values. No
+  Prometheus or Grafana is installed here, and there are no alerts or drift checks; see
+  `docs/monitoring.md`.
 - **Compose.** `docker compose up` runs the API with the exported model mounted read-only and a
   restart policy; `make compose-check` validates the file.
 - **Kubernetes.** `deploy/k8s/` has a Deployment (2 replicas, a readiness probe that waits for the

@@ -3,7 +3,10 @@ from __future__ import annotations
 
 import hashlib
 import json
+import platform
 from dataclasses import dataclass, field
+from datetime import datetime, timezone
+from importlib import metadata
 from pathlib import Path
 from typing import Any
 
@@ -11,6 +14,11 @@ EXPORT_FORMAT = 1
 MODEL_FILE = "model.joblib"
 INFO_FILE = "export.json"
 POINTER_FILE = "selected.txt"
+MANIFEST_FILE = "MANIFEST.json"
+PREDICT_FILE = "predict.py"
+MANIFEST_FORMAT = 1
+BUNDLE_FILES = (MODEL_FILE, INFO_FILE, PREDICT_FILE)
+LIBRARIES = ("scikit-learn", "pandas", "numpy", "joblib", "scipy")
 
 
 class ExportError(RuntimeError):
@@ -64,8 +72,85 @@ def write_export(bundle: ModelBundle, root: Path, tracking_uri: str = "") -> Pat
         "excluded_constant_columns": bundle.excluded_constant_columns,
     }
     (target / INFO_FILE).write_text(json.dumps(info, indent=2) + "\n", encoding="utf-8")
+    seal_export(target)
     (Path(root) / POINTER_FILE).write_text(bundle.run_id + "\n", encoding="utf-8")
     return target
+
+
+def environment() -> dict[str, str]:
+    """The Python and library versions the model was exported with (pickles are version-bound)."""
+    versions = {"python": platform.python_version()}
+    for name in LIBRARIES:
+        try:
+            versions[name] = metadata.version(name)
+        except metadata.PackageNotFoundError:
+            versions[name] = "not installed"
+    return versions
+
+
+def _bundle_id(files: list[dict[str, Any]]) -> str:
+    """One hash for the whole bundle: change any file and it changes."""
+    lines = "\n".join(f"{f['name']}:{f['sha256']}" for f in sorted(files, key=lambda f: f["name"]))
+    return hashlib.sha256(lines.encode("utf-8")).hexdigest()
+
+
+def seal_export(folder: Path) -> Path:
+    """Write predict.py and MANIFEST.json (sha256 and size of every file) into an export folder.
+
+    Safe to repeat, and works on an older export that has only model.joblib and export.json.
+    """
+    folder = Path(folder)
+    for name in (MODEL_FILE, INFO_FILE):
+        if not (folder / name).exists():
+            raise ExportError(f"cannot seal {folder}: {name} is missing")
+    template = Path(__file__).with_name("bundle_predict.py")
+    (folder / PREDICT_FILE).write_text(template.read_text(encoding="utf-8"), encoding="utf-8")
+    files = [
+        {"name": name, "bytes": (folder / name).stat().st_size,
+         "sha256": sha256_file(folder / name)}
+        for name in BUNDLE_FILES
+    ]
+    info = json.loads((folder / INFO_FILE).read_text(encoding="utf-8"))
+    manifest = {
+        "format_version": MANIFEST_FORMAT,
+        "run_id": info.get("run_id"),
+        "created_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "environment": environment(),
+        "bundle_sha256": _bundle_id(files),
+        "files": files,
+    }
+    path = folder / MANIFEST_FILE
+    path.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+    return path
+
+
+def verify_export(folder: Path) -> list[str]:
+    """Problems found in a sealed export folder (an empty list means it is intact)."""
+    folder = Path(folder)
+    path = folder / MANIFEST_FILE
+    if not path.exists():
+        return [f"{MANIFEST_FILE} is missing (run `airbnb-ops seal-bundle`)"]
+    try:
+        manifest = json.loads(path.read_text(encoding="utf-8"))
+        listed = {f["name"]: f for f in manifest["files"]}
+    except (ValueError, KeyError, TypeError):
+        return [f"{MANIFEST_FILE} is not a valid manifest"]
+    problems = []
+    for name, entry in listed.items():
+        file = folder / name
+        if not file.exists():
+            problems.append(f"{name} is missing")
+        elif file.stat().st_size != entry.get("bytes"):
+            problems.append(f"{name} has a different size than the manifest")
+        elif sha256_file(file) != entry.get("sha256"):
+            problems.append(f"{name} does not match its recorded sha256")
+    allowed = set(listed) | {MANIFEST_FILE}
+    for file in sorted(folder.iterdir()):
+        if file.name not in allowed and file.name != "__pycache__":
+            problems.append(f"{file.name} is not listed in the manifest")
+    if not problems and manifest.get("bundle_sha256") != _bundle_id(list(listed.values())):
+        problems.append("bundle_sha256 does not match the listed files")
+    return problems
 
 
 def resolve_export_dir(path: Path) -> Path:
@@ -94,6 +179,10 @@ def load_export(path: Path) -> ModelBundle:
     info_path = folder / INFO_FILE
     if not info_path.exists():
         raise ExportError(f"{info_path} is missing")
+    if (folder / MANIFEST_FILE).exists():
+        problems = verify_export(folder)
+        if problems:
+            raise ExportError(f"{folder} failed verification: " + "; ".join(problems))
     info = json.loads(info_path.read_text(encoding="utf-8"))
     actual = sha256_file(folder / MODEL_FILE)
     if actual != info.get("model_sha256"):

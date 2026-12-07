@@ -64,7 +64,7 @@ jobs:
           python-version: "3.11"
           cache: pip
       - run: pip install -e ".[db,dev,features,serve]"
-      - run: pytest tests/test_api_schemas.py tests/test_api_app.py tests/test_serving_contract.py tests/test_serving_predictor.py tests/test_serving_service.py tests/test_serving_examples.py tests/test_serving_smoke.py tests/test_serving_imports.py tests/test_ml_serving_export.py
+      - run: pytest tests/test_api_schemas.py tests/test_api_app.py tests/test_serving_contract.py tests/test_serving_predictor.py tests/test_serving_service.py tests/test_serving_examples.py tests/test_serving_smoke.py tests/test_serving_imports.py tests/test_ml_serving_export.py tests/test_ml_serving_bundle.py tests/test_api_metrics.py
       - name: Build the API image
         run: docker build -f Dockerfile.api -t airbnb-api .
       - name: The container starts without a model and says so
