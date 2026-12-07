@@ -209,3 +209,24 @@ def test_ci_runs_the_kind_scenarios_on_a_cluster_it_creates():
     assert re.search(r"^  kind:", ci, re.M)
     assert "helm/kind-action" in ci and "CREATE_CLUSTER=0 scripts/kind_demo.sh" in ci
     assert "scripts/make_demo_model.py" in ci
+
+
+def test_the_bundle_is_documented_and_has_make_targets():
+    docs = _text("docs/model-bundle.md")
+    needles = ("MANIFEST.json", "predict.py", "verify-bundle", "seal-bundle", "not a signature")
+    for needle in needles:
+        assert needle in docs, needle
+    make = _text("Makefile")
+    for target in ("verify-bundle:", "seal-bundle:"):
+        assert re.search(rf"^{re.escape(target)}", make, re.M), target
+    assert "test_ml_serving_bundle" in _text(".github/workflows/ci.yml")
+
+
+def test_pods_are_annotated_for_metrics_and_the_endpoint_is_documented():
+    deployment = _manifests()["deployment.yaml"]
+    annotations = deployment["spec"]["template"]["metadata"]["annotations"]
+    assert annotations["prometheus.io/path"] == "/metrics"
+    assert annotations["prometheus.io/port"] == "8000"
+    docs = _text("docs/monitoring.md")
+    for needle in ("/metrics", "airbnb_api_requests_total", "Not included", "feature values"):
+        assert needle in docs, needle

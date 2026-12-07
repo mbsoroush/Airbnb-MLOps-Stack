@@ -240,3 +240,12 @@ def test_the_openapi_documents_the_error_responses(client):
     assert {"200", "422", "503"} <= set(responses)
     assert spec["components"]["schemas"]["ListingFeatures"]["additionalProperties"] is False
     assert "example" in spec["components"]["schemas"]["ListingFeatures"]
+
+
+@pytest.mark.parametrize("literal", ["Infinity", "-Infinity", "NaN"])
+def test_non_finite_numbers_are_rejected_not_passed_to_the_model(client, literal):
+    body = json.dumps(EXAMPLE_RECORD).replace(
+        '"listing_price": 145.0', f'"listing_price": {literal}')
+    assert literal in body
+    response = client.post("/predict", content=body, headers={"content-type": "application/json"})
+    assert response.status_code == 422

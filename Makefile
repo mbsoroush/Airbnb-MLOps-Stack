@@ -1,4 +1,4 @@
-.PHONY: install lint test test-db db-up db-down ingest view features features-v2 perf bi-up bi-setup bi-down af-up af-trigger af-test af-down mlflow-up mlflow-down experiments experiments-dry compare-runs export-model api api-build api-up api-down api-smoke repro-check benchmark images k8s-validate compose-check demo-model kind-demo kind-down run
+.PHONY: install lint test test-db db-up db-down ingest view features features-v2 perf bi-up bi-setup bi-down af-up af-trigger af-test af-down mlflow-up mlflow-down experiments experiments-dry compare-runs export-model api api-build api-up api-down api-smoke repro-check benchmark images k8s-validate compose-check demo-model kind-demo kind-down verify-bundle seal-bundle run
 
 install:
 	python -m pip install -e ".[db,dev,features,ml,serve]"
@@ -128,6 +128,15 @@ k8s-validate:
 
 compose-check:
 	AIRFLOW_ADMIN_PASSWORD=$${AIRFLOW_ADMIN_PASSWORD:-placeholder} docker compose config -q
+
+# The exported model is a bundle: model.joblib, export.json, predict.py and a MANIFEST.json with the
+# sha256 of every file. `make verify-bundle` checks it; `make seal-bundle` adds the manifest to an
+# export made before manifests existed. The API refuses a sealed bundle that fails verification.
+verify-bundle:
+	airbnb-ops verify-bundle
+
+seal-bundle:
+	airbnb-ops seal-bundle
 
 # Kubernetes on a local kind cluster (stage 8). `make kind-demo` builds the image, creates the
 # cluster, deploys the manifests and records evidence in reports/k8s_evidence/ (needs docker, kind,

@@ -322,6 +322,41 @@ def export_model(
     console.print(f"Serve it with MODEL_URI={output_dir} (the folder has a selected.txt pointer).")
 
 
+@app.command("verify-bundle")
+def verify_bundle(
+    path: Path = typer.Option(Path("models"), help="Export root or export folder."),
+) -> None:
+    """Check every file of an exported model against its MANIFEST.json."""
+    from .serving.bundle import ExportError, resolve_export_dir, verify_export
+
+    try:
+        folder = resolve_export_dir(path)
+    except ExportError as exc:
+        console.print(f"[red]{exc}[/red]")
+        raise typer.Exit(code=1) from exc
+    problems = verify_export(folder)
+    for problem in problems:
+        console.print(f"[red]FAILED[/red] {problem}")
+    if problems:
+        raise typer.Exit(code=1)
+    console.print(f"[green]Bundle intact:[/green] {folder}")
+
+
+@app.command("seal-bundle")
+def seal_bundle(
+    path: Path = typer.Option(Path("models"), help="Export root or export folder."),
+) -> None:
+    """Add predict.py and MANIFEST.json to an export made before bundles had a manifest."""
+    from .serving.bundle import ExportError, resolve_export_dir, seal_export
+
+    try:
+        manifest = seal_export(resolve_export_dir(path))
+    except ExportError as exc:
+        console.print(f"[red]{exc}[/red]")
+        raise typer.Exit(code=1) from exc
+    console.print(f"[green]Sealed[/green] {manifest}")
+
+
 @app.command("serve")
 def serve(
     host: str = typer.Option("127.0.0.1", help="Bind address."),

@@ -17,7 +17,8 @@ class ListingFeatures(BaseModel):
     """
 
     model_config = ConfigDict(
-        extra="forbid", strict=True, json_schema_extra={"example": EXAMPLE_RECORD}
+        extra="forbid", strict=True, allow_inf_nan=False,
+        json_schema_extra={"example": EXAMPLE_RECORD},
     )
 
     room_type: str

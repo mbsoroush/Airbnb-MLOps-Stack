@@ -22,6 +22,11 @@ spec:
       labels:
         app.kubernetes.io/name: airbnb-api
         app.kubernetes.io/part-of: airbnb-mlops-stack
+      annotations:
+        # Read by a Prometheus that uses annotation-based discovery (none is installed here).
+        prometheus.io/scrape: "true"
+        prometheus.io/path: /metrics
+        prometheus.io/port: "8000"
     spec:
       securityContext:
         runAsNonRoot: true
