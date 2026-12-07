@@ -43,6 +43,49 @@ flowchart LR
     H[CI: lint, tests, DAG run,<br/>image build, manifest checks] -.-> B
 ```
 
+## Screenshots
+
+<table>
+  <tr>
+    <td colspan="2" align="center">
+      <a href="screenshots/metabase_dashboard.png"><img src="screenshots/metabase_dashboard.png" width="460" alt="Metabase dashboard, provisioned from code"></a><br>
+      <sub>Metabase dashboard, provisioned from code</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top" align="center">
+      <a href="screenshots/deploy/04_docs.png"><img src="screenshots/deploy/04_docs.png" width="400" alt="Swagger UI of the serving API"></a><br>
+      <sub>Swagger UI of the serving API</sub>
+    </td>
+    <td width="50%" valign="top" align="center">
+      <a href="screenshots/api/03_predict_success.png"><img src="screenshots/api/03_predict_success.png" width="400" alt="POST /predict: probability and label"></a><br>
+      <sub>POST /predict: probability and label</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top" align="center">
+      <a href="screenshots/api/04_predict_validation_error.png"><img src="screenshots/api/04_predict_validation_error.png" width="400" alt="Leakage field rejected with a 422"></a><br>
+      <sub>Leakage field rejected with a 422</sub>
+    </td>
+    <td width="50%" valign="top" align="center">
+      <a href="screenshots/api/05_batch_predict_success.png"><img src="screenshots/api/05_batch_predict_success.png" width="400" alt="POST /predict-batch: two listings"></a><br>
+      <sub>POST /predict-batch: two listings</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top" align="center">
+      <a href="screenshots/api/06_model_info.png"><img src="screenshots/api/06_model_info.png" width="400" alt="GET /model-info: run, dataset hash, metrics"></a><br>
+      <sub>GET /model-info: run, dataset hash, metrics</sub>
+    </td>
+    <td width="50%" valign="top" align="center">
+      <a href="screenshots/deploy/05_docker_images.png"><img src="screenshots/deploy/05_docker_images.png" width="400" alt="Multi-stage image (787 MB) vs naive (3.26 GB)"></a><br>
+      <sub>Multi-stage image (787 MB) vs naive (3.26 GB)</sub>
+    </td>
+  </tr>
+</table>
+
+Click an image for the full size. More are in `screenshots/`.
+
 ## Quickstart
 
 ```bash
