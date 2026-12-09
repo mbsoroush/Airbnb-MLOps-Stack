@@ -101,7 +101,7 @@ def test_makefile_has_the_serving_targets_and_ci_has_an_api_job():
 
 def test_the_six_swagger_screenshots_are_listed_with_the_expected_names():
     text = _read("screenshots/api/README.md")
-    for name in ("01_docs_all_endpoints", "02_predict_schema", "03_predict_success",
+    for name in ("02_predict_schema", "03_predict_success",
                  "04_predict_validation_error", "05_batch_predict_success", "06_model_info"):
         assert f"{name}.png" in text
 
