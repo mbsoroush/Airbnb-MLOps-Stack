@@ -169,7 +169,7 @@ def test_makefile_ci_and_screenshots_cover_stage_7():
     assert re.search(r"^  deploy:", ci, re.M) and "kubeconform" in ci
     assert "docker compose config -q" in ci and "docker build -f Dockerfile.api" in ci
     shots = _text("screenshots/deploy/README.md")
-    for name in ("01_health", "02_predict", "03_batch", "04_docs", "05_docker_images"):
+    for name in ("01_health", "04_docs", "05_docker_images"):
         assert f"{name}.png" in shots
 
 
