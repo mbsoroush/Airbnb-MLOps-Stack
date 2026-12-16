@@ -43,49 +43,6 @@ flowchart LR
     H[CI: lint, tests, DAG run,<br/>image build, manifest checks] -.-> B
 ```
 
-## Screenshots
-
-<table>
-  <tr>
-    <td colspan="2" align="center">
-      <a href="screenshots/metabase_dashboard.png"><img src="screenshots/metabase_dashboard.png" width="460" alt="Metabase dashboard, provisioned from code"></a><br>
-      <sub>Metabase dashboard, provisioned from code</sub>
-    </td>
-  </tr>
-  <tr>
-    <td width="50%" valign="top" align="center">
-      <a href="screenshots/deploy/04_docs.png"><img src="screenshots/deploy/04_docs.png" width="400" alt="Swagger UI of the serving API"></a><br>
-      <sub>Swagger UI of the serving API</sub>
-    </td>
-    <td width="50%" valign="top" align="center">
-      <a href="screenshots/api/03_predict_success.png"><img src="screenshots/api/03_predict_success.png" width="400" alt="POST /predict: probability and label"></a><br>
-      <sub>POST /predict: probability and label</sub>
-    </td>
-  </tr>
-  <tr>
-    <td width="50%" valign="top" align="center">
-      <a href="screenshots/api/04_predict_validation_error.png"><img src="screenshots/api/04_predict_validation_error.png" width="400" alt="Leakage field rejected with a 422"></a><br>
-      <sub>Leakage field rejected with a 422</sub>
-    </td>
-    <td width="50%" valign="top" align="center">
-      <a href="screenshots/api/05_batch_predict_success.png"><img src="screenshots/api/05_batch_predict_success.png" width="400" alt="POST /predict-batch: two listings"></a><br>
-      <sub>POST /predict-batch: two listings</sub>
-    </td>
-  </tr>
-  <tr>
-    <td width="50%" valign="top" align="center">
-      <a href="screenshots/api/06_model_info.png"><img src="screenshots/api/06_model_info.png" width="400" alt="GET /model-info: run, dataset hash, metrics"></a><br>
-      <sub>GET /model-info: run, dataset hash, metrics</sub>
-    </td>
-    <td width="50%" valign="top" align="center">
-      <a href="screenshots/deploy/05_docker_images.png"><img src="screenshots/deploy/05_docker_images.png" width="400" alt="Multi-stage image (787 MB) vs naive (3.26 GB)"></a><br>
-      <sub>Multi-stage image (787 MB) vs naive (3.26 GB)</sub>
-    </td>
-  </tr>
-</table>
-
-Click an image for the full size. More are in `screenshots/`.
-
 ## Quickstart
 
 ```bash
@@ -183,6 +140,11 @@ DAG `airbnb_neighbourhood_summary` (`dags/`) runs daily at 03:00 UTC:
 read_config -> refresh_summary -> validate_summary -> choose_report_path -> write_success_report
                                                                          \-> write_failure_report
 ```
+
+<p align="center">
+  <a href="screenshots/airflow_dag_run.png"><img src="screenshots/airflow_dag_run.png" width="720" alt="A successful run of the DAG in Airflow: every task that ran is green, and the failure branch was skipped"></a><br>
+  <sub>A successful run of the DAG in Airflow: every task that ran is green, and the failure branch was skipped</sub>
+</p>
 
 - **Thin DAG, tested logic.** All behaviour lives in `src/airbnb_ops/pipeline.py`, which needs
   only a tiny `SqlRunner` protocol. Airflow supplies a `PostgresHook` adapter; tests use a fake
@@ -316,6 +278,11 @@ recall, f1, roc_auc with `zero_division=0`):
 | `v5` / `v5b` random forest | moderately deep and regularised forests |
 | `v6_host_grouped_*`, `v6_neighbourhood_grouped_*`, `v6_cross_version_v2_*` | extra comparisons for the selected configuration (not candidates) |
 
+<p align="center">
+  <a href="screenshots/mlflow_runs.png"><img src="screenshots/mlflow_runs.png" width="720" alt="The experiment in MLflow: the leaky run scores about 1.0, the dummy 0.5, and one clean run is tagged selected_for_serving"></a><br>
+  <sub>The experiment in MLflow: the leaky run scores about 1.0, the dummy 0.5, and one clean run is tagged selected_for_serving</sub>
+</p>
+
 **One Pipeline, one transformation.** The logged model is a single sklearn Pipeline:
 normalize types, then a ColumnTransformer, then the model. Numeric columns get median
 imputation with a missing-value indicator and scaling; heavy-tailed columns (price, review
@@ -386,6 +353,24 @@ A FastAPI service in front of the model selected in stage 5. Swagger is at `/doc
 | `POST /predict-batch` | 1 to 100 listings in `records`; results keep the request order |
 | `POST /predict/batch` | an alias of `/predict-batch` |
 
+<p align="center">
+  <a href="screenshots/deploy/04_docs.png"><img src="screenshots/deploy/04_docs.png" width="720" alt="Swagger UI of the serving API: the five endpoints and the /predict/batch alias"></a><br>
+  <sub>Swagger UI of the serving API: the five endpoints and the /predict/batch alias</sub>
+</p>
+
+<table>
+  <tr>
+    <td width="50%" valign="top" align="center">
+      <a href="screenshots/api/03_predict_success.png"><img src="screenshots/api/03_predict_success.png" width="400" alt="POST /predict: prediction, label, probability and threshold"></a><br>
+      <sub>POST /predict: prediction, label, probability and threshold</sub>
+    </td>
+    <td width="50%" valign="top" align="center">
+      <a href="screenshots/api/05_batch_predict_success.png"><img src="screenshots/api/05_batch_predict_success.png" width="400" alt="POST /predict-batch: two listings, in request order"></a><br>
+      <sub>POST /predict-batch: two listings, in request order</sub>
+    </td>
+  </tr>
+</table>
+
 **Input contract.** `ListingFeatures` is written by hand (so Swagger and the errors stay
 readable) and has exactly the 26 model-input columns of the dataset contract. A test compares it
 with the metadata of a built dataset (same fields, same order, same nullability), so the API and
@@ -393,11 +378,21 @@ the dataset cannot drift apart. Fields are required; those the data can lack (`l
 `bedrooms`, review statistics and so on) may be `null`, and the model pipeline imputes them.
 Types are strict: `"2"` is not accepted for a number, and `1` is not accepted for a boolean.
 
+<p align="center">
+  <a href="screenshots/api/02_predict_schema.png"><img src="screenshots/api/02_predict_schema.png" width="720" alt="The request schema: the 26 contract fields, all required, with nullable ones marked"></a><br>
+  <sub>The request schema: the 26 contract fields, all required, with nullable ones marked</sub>
+</p>
+
 **Leakage is refused.** `extra="forbid"`: audit and label-window fields (`listing_id`,
 `cutoff_date`, `dataset_version`, `future_*`, `high_demand_proxy`) and the pseudonymised keys
 are rejected, as is anything unknown. A 422 names them in `forbidden_fields`, `unknown_fields`,
 `missing_fields` and `invalid_fields` (with the batch record index) and never echoes the values
 that were sent.
+
+<p align="center">
+  <a href="screenshots/api/04_predict_validation_error.png"><img src="screenshots/api/04_predict_validation_error.png" width="720" alt="A leakage field is refused with a 422 that names it (forbidden_fields)"></a><br>
+  <sub>A leakage field is refused with a 422 that names it (forbidden_fields)</sub>
+</p>
 
 **Where the model comes from.** The service never crashes at start: it tries `MODEL_URI` (a path,
 or a `runs:/` or `models:/` URI), then `MLFLOW_RUN_ID`, then the clean run tagged
@@ -406,6 +401,11 @@ or a `runs:/` or `models:/` URI), then `MLFLOW_RUN_ID`, then the clean run tagge
 own `threshold` parameter; `PREDICTION_THRESHOLD` overrides it. The positive class is found
 through `classes_`, and the request is turned into a DataFrame in exactly the training column
 order, so the pipeline casts and imputes it exactly as in training.
+
+<p align="center">
+  <a href="screenshots/api/06_model_info.png"><img src="screenshots/api/06_model_info.png" width="720" alt="GET /model-info: the served run, its dataset hash, the threshold and the metrics"></a><br>
+  <sub>GET /model-info: the served run, its dataset hash, the threshold and the metrics</sub>
+</p>
 
 **Offline export.** `make export-model` writes the selected model to `models/<run_id>/`
 (`model.joblib` plus `export.json` with its sha256 and run metadata) and a `selected.txt`
@@ -443,6 +443,19 @@ deliberate counter-example (full Python image, the whole repository copied in, d
 training dependencies, root user), and `make images` builds both and prints their sizes. Neither image
 contains the model: it is loaded at startup from a mounted export (`MODEL_URI=/models`) or from MLflow,
 so a new model never needs a new image.
+
+<table>
+  <tr>
+    <td width="50%" valign="top" align="center">
+      <a href="screenshots/deploy/05_docker_images.png"><img src="screenshots/deploy/05_docker_images.png" width="400" alt="Multi-stage image (787 MB) against the naive one (3.26 GB)"></a><br>
+      <sub>Multi-stage image (787 MB) against the naive one (3.26 GB)</sub>
+    </td>
+    <td width="50%" valign="top" align="center">
+      <a href="screenshots/deploy/01_health.png"><img src="screenshots/deploy/01_health.png" width="400" alt="The container reports a loaded model: GET /health returns 200"></a><br>
+      <sub>The container reports a loaded model: GET /health returns 200</sub>
+    </td>
+  </tr>
+</table>
 
 - **Reproducibility.** `make repro-check` loads the selected model twice, predicts a fixed sample of
   50 held-out rows with each load, and requires identical output; it reports the match rate and the
