@@ -545,3 +545,6 @@ reports/          generated performance reports and plan notes
 dags/             Airflow DAG (thin wrapper around airbnb_ops/pipeline.py)
 notebooks/        thin walkthroughs that import from the package
 ```
+## License
+
+This project is licensed under the MIT License. See the [LICENSE](LICENSE) file for details.
